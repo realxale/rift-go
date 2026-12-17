@@ -26,6 +26,8 @@ export default function ChatScreen({
   const [accessType, setAccessType] = useState<'public' | 'private'>('public');
   const [showModeration, setShowModeration] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [joinName, setJoinName] = useState('');
+  const [joinToken, setJoinToken] = useState('');
 
   const realtimeRef = useRef<ReturnType<typeof connectRealtime> | null>(null);
 
@@ -92,8 +94,11 @@ export default function ChatScreen({
     }
   }, [token, roomNameInput, roomType, accessType, loadRooms]);
 
-  const handleJoinRoom = useCallback(async (name: string, t = '') => {
-    await api.joinRoom(token, name, t);
+  const handleJoinRoom = useCallback(async (name?: string, t?: string) => {
+    const roomName = name ?? joinName;
+    const token = t ?? joinToken;
+    if (!roomName.trim()) return;
+    await api.joinRoom(token, roomName, token || '');
     await loadRooms();
   }, [token, loadRooms]);
 
@@ -174,6 +179,10 @@ export default function ChatScreen({
         onLeave={handleLeaveRoom}
         onJoin={handleJoinRoom}
         onCreate={() => setShowCreate(true)}
+        joinName={joinName}
+        setJoinName={setJoinName}
+        joinToken={joinToken}
+        setJoinToken={setJoinToken}
         onSignOut={onSignOut}
         roomName={roomNameInput}
         setRoomName={setRoomNameInput}

@@ -35,6 +35,10 @@ export default function Sidebar({
   accessType,
   setAccessType,
   creating,
+  joinName,
+  setJoinName,
+  joinToken,
+  setJoinToken,
 }: {
   username: string;
   rooms: api.Room[];
@@ -52,6 +56,10 @@ export default function Sidebar({
   accessType: 'public' | 'private';
   setAccessType: (v: 'public' | 'private') => void;
   creating: boolean;
+  joinName: string;
+  setJoinName: (v: string) => void;
+  joinToken: string;
+  setJoinToken: (v: string) => void;
 }) {
   return (
     <aside className="sidebar">
@@ -101,7 +109,7 @@ export default function Sidebar({
         <button className="btn btn-outline" onClick={() => onCreate()}>
           <Plus size={16} /> Создать комнату
         </button>
-        <button className="btn btn-outline" onClick={() => onJoin('')}>
+        <button className="btn btn-outline" onClick={() => onJoin(joinName, joinToken)}>
           <MessageCircle size={16} /> Присоединиться
         </button>
         {current && (
