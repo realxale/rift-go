@@ -152,9 +152,9 @@ export function base64FromArrayBuffer(buffer: ArrayBuffer): string {
 /* ---------- Pure helpers (unit-tested) ---------- */
 
 export function messageKey(
-  m: Pick<Message, 'room_name' | 'username' | 'created_at' | 'text'>,
+  m: Pick<Message, 'room_name' | 'username' | 'text'>,
 ): string {
-  return JSON.stringify([m.room_name, m.username, m.created_at, m.text]);
+  return JSON.stringify([m.room_name, m.username, m.text]);
 }
 
 export function mergeMessages(current: Message[], incoming: Message[]): Message[] {
