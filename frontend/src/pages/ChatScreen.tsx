@@ -109,15 +109,37 @@ export default function ChatScreen({
   const handleSendMessage = useCallback(
     async (text: string) => {
       if (!current) return;
-      await api.sendMessage(token, current.room_name, text);
+      // Optimistic add — show immediately, WS sync will confirm/replace.
+      const optimistic: api.Message = {
+        text,
+        username,
+        room_name: current.room_name,
+        created_at: new Date().toISOString(),
+      };
+      setMessages(prev => {
+        const merged = api.mergeMessages(prev, [optimistic]);
+        return merged.slice(-500);
+      });
+      try {
+        await api.sendMessage(token, current.room_name, text);
+      } catch (err: unknown) {
+        setMessages(prev =>
+          prev.filter(m => api.messageKey(m) !== api.messageKey(optimistic)),
+        );
+        alert(err instanceof Error ? err.message : 'Ошибка отправки');
+      }
     },
-    [token, current],
+    [token, current, username],
   );
 
   const handleDeleteMessage = useCallback(
     (text: string) => {
       if (!current) return;
       if (!window.confirm('Удалить это сообщение?')) return;
+      // Optimistic remove
+      setMessages(prev =>
+        prev.filter(m => api.messageKey(m) !== api.messageKey({ ...m, text })),
+      );
       realtimeRef.current?.send('moderation', {
         jwt: token,
         room_name: current.room_name,
@@ -126,6 +148,19 @@ export default function ChatScreen({
       });
     },
     [token, current],
+  );
+
+  const handleModerationResult = useCallback(
+    async (_result: string, action: string, _roomName: string) => {
+      if (action === 'deleteroom') {
+        await loadRooms();
+        return;
+      }
+      if (action === 'ban' || action === 'kick' || action === 'mute') {
+        await loadRooms();
+      }
+    },
+    [loadRooms],
   );
 
   return (
@@ -169,7 +204,13 @@ export default function ChatScreen({
         )}
       </div>
       {showModeration && current && (
-        <ModerationPanel room={current} token={token} username={username} onClose={() => setShowModeration(false)} />
+        <ModerationPanel
+          room={current}
+          token={token}
+          username={username}
+          onClose={() => setShowModeration(false)}
+          onResult={handleModerationResult}
+        />
       )}
       <RoomCreateModal
         open={showCreate}

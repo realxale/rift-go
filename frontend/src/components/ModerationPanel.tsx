@@ -17,11 +17,13 @@ export default function ModerationPanel({
   token,
   username,
   onClose,
+  onResult,
 }: {
   room: api.Room;
   token: string;
   username: string;
   onClose: () => void;
+  onResult?: (result: string, action: string, roomName: string) => void;
 }) {
   const [action, setAction] = useState<ModAction | null>(null);
   const [target, setTarget] = useState('');
@@ -53,8 +55,15 @@ export default function ModerationPanel({
         ws.onmessage = event => {
           try {
             const data = JSON.parse(String(event.data));
-            if (typeof data === 'string') setResult(data);
-            else if (data?.error) setResult(`Ошибка: ${data.error}`);
+            if (typeof data === 'string') {
+              setResult(data);
+              onResult?.(data, action.action, room.room_name);
+            } else if (data?.error) {
+              setResult(`Ошибка: ${data.error}`);
+            } else {
+              setResult('Готово');
+              onResult?.('Готово', action.action, room.room_name);
+            }
           } catch {}
           ws.close();
           resolve();
