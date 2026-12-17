@@ -1,4 +1,4 @@
-import { Check, Download, Paperclip } from 'lucide-react';
+import { Check, Download, Paperclip, Trash2 } from 'lucide-react';
 import * as api from '../api';
 
 const FILE_LINK_RE = /(https?:\/\/[^\s<]+|[^\s<]*\/download\?path=[^\s<]+)/g;
@@ -22,10 +22,12 @@ export default function MessageList({
   room,
   messages,
   username,
+  onDelete,
 }: {
   room: api.Room;
   messages: api.Message[];
   username: string;
+  onDelete?: (text: string) => void;
 }) {
   const groups = api.messageGroups(messages, 5 * 60_000);
 
@@ -42,7 +44,32 @@ export default function MessageList({
                 const showTime = last || i === 0;
                 const files = extractFiles(m.text);
                 return (
-                  <div key={api.messageKey(m)} className={`message ${own ? 'own' : 'other'}`}>
+                  <div
+                    key={api.messageKey(m)}
+                    className={`message ${own ? 'own' : 'other'}`}
+                    onMouseEnter={(e) => {
+                      if (own) {
+                        const btn = e.currentTarget.querySelector('.msg-delete');
+                        if (btn) (btn as HTMLElement).style.display = 'flex';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (own) {
+                        const btn = e.currentTarget.querySelector('.msg-delete');
+                        if (btn) (btn as HTMLElement).style.display = 'none';
+                      }
+                    }}
+                  >
+                    <button
+                      className="msg-delete"
+                      title="Удалить"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete?.(m.text);
+                      }}
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} />
+                    </button>
                     <div className="message-bubble">
                       {files.length > 0 ? (
                         <>
@@ -62,19 +89,6 @@ export default function MessageList({
                               </a>
                             ))}
                           </div>
-                          {files.length > 0 && m.text.replace(FILE_LINK_RE, '').trim() && (
-                            <div className="message-text">
-                              {m.text
-                                .replace(FILE_LINK_RE, '')
-                                .split('\n')
-                                .map((line, li) => (
-                                  <span key={li} style={{ whiteSpace: 'pre-wrap' }}>
-                                    {line}
-                                    {li < m.text.split('\n').length - 1 && <br />}
-                                  </span>
-                                ))}
-                            </div>
-                          )}
                         </>
                       ) : (
                         <div className="message-text">

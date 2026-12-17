@@ -114,6 +114,20 @@ export default function ChatScreen({
     [token, current],
   );
 
+  const handleDeleteMessage = useCallback(
+    (text: string) => {
+      if (!current) return;
+      if (!window.confirm('Удалить это сообщение?')) return;
+      realtimeRef.current?.send('moderation', {
+        jwt: token,
+        room_name: current.room_name,
+        target: text,
+        action: 'deletemsg',
+      });
+    },
+    [token, current],
+  );
+
   return (
     <div className="chat-app">
       <Sidebar
@@ -139,7 +153,12 @@ export default function ChatScreen({
           <>
             <Header room={current} onLeave={handleLeaveRoom} onModeration={() => setShowModeration(true)} />
             <div className="messages-wrap">
-              <MessageList room={current} messages={messages} username={username} />
+              <MessageList
+                room={current}
+                messages={messages}
+                username={username}
+                onDelete={handleDeleteMessage}
+              />
             </div>
             <MessageInput room={current} messages={messages} username={username} token={token} onSend={handleSendMessage} />
           </>
