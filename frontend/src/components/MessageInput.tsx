@@ -45,7 +45,7 @@ export default function MessageInput({
           setProgress(p.percent),
         );
         // Surface uploaded file as a message so it appears in history after sync.
-        await onSend(`[Файл] ${file.name} — ${absoluteDownloadUrl(path)}`);
+        await onSend(`${file.name} — ${absoluteDownloadUrl(path)}`);
       } catch (err: unknown) {
         alert(err instanceof Error ? err.message : 'Ошибка загрузки файла');
       } finally {
