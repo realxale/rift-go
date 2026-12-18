@@ -120,7 +120,7 @@ func InitAllTables() {
 			bio TEXT NOT NULL,
 			username TEXT REFERENCES users(username),
 			nicname TEXT NOT NULL,
-			status TEXT NOT NULL,
+			status TEXT NOT NULL
 		)
 	`)
 	if err != nil {

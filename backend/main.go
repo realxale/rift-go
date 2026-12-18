@@ -33,6 +33,12 @@ func main() {
 		}
 		c.Next()
 	})
+
+	// Статический фронтенд
+	r.StaticFile("/", "../frontend/index.html")
+	r.Static("/static", "../frontend")
+
+	// API
 	r.POST("/auth/reg", auth.RegHandler)
 	r.POST("/auth/auth", auth.AuthHandler)
 	r.POST("/chats/room_create", chats.RoomCreateHandler)
