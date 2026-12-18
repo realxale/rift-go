@@ -1,202 +1,209 @@
-# Rift Go
-
-Full-stack application for real-time chat with WebSocket connectivity, JWT authentication, and Docker deployment.
-
----
+# Rift Go Technical Documentation
 
 ## Project Structure
 
+### Location of Key Files
+
+- **backend/main.go** - Main application entry point, router configuration
+- **backend/internal/auth/** - Authentication module (models, handlers, business logic)
+- **backend/internal/chat/** - Chat/room management module
+- **backend/pkg/database/** - Database initialization and operations
+- **frontend/src/** - React source files
+- **frontend/package.json** - npm dependencies and scripts
+- **.env** - Environment variables configuration
+
+## API Contracts
+
+### Authentication Endpoints
+
+**POST /auth/reg** - Register new user
+- Request body: `{ "username": "string", "password": "string" }`
+- Response: `201 Created` with `{"message": "successfully"}` or error
+
+**POST /auth/auth** - User login
+- Request body: `{ "username": "string", "password": "string" }`
+- Response: `200 OK` with JWT token or `401 Unauthorized`
+
+### Chat Endpoints
+
+**POST /chats/room_create** - Create chat room
+- Request: `{ "jwt": "string", "room_name": "string", "room_type": "string", "access_type": "string" }`
+- Response: Success code 101 via WebSocket
+
+**POST /chats/room_sign** - Join or leave room
+- Request: `{ "jwt": "string", "room_name": "string", "move": "leave|sign" }`
+- Response: Success code 101
+
+**POST /chats/send** - Send message
+- Request: `{ "jwt": "string", "room_name": "string", "text": "string" }`
+- Business: Validates text, parses JWT, persists to DB
+
+**GET /connect** - WebSocket connection
+- Establishes real-time communication
+- Message types: room_create, send, manage_room, moderation, sync, profile_change
+
+## Internal Functions & Signatures
+
+### Authentication Package (`backend/internal/auth/`)
+
+```go
+// Models
+type RegRequest struct {
+    Username string `json:"username" binding:"required,min=5,max=20"`
+    Password string `json:"password" binding:"required,min=5,max=20"`
+}
+
+type Claims struct {
+    Username string `json:"username"`
+    jwt.RegisteredClaims
+}
+
+// Utility Functions
+func hashPassword(password string) (string, error)
+    // Hashes password using bcrypt with default cost
+    
+func GenerateJWT(username string) (string, error)
+    // Generates JWT token with 24-hour expiry
+    
+func ParseJWT(jwt_token string) (*Claims, error)
+    // Parses and validates JWT token
+    // Returns error if token is invalid or signing method mismatch
 ```
-rift-go/
-├── backend/      # Go backend service
-├── frontend/     # React web client
-├── .env          # Environment variables
-├── start.sh      # Startup script
-└── up.sh         # Script to bring up Docker services
+
+### Chat Package (`backend/internal/chat/`)
+
+```go
+// Room Management
+func ManageRoomService(req SignRoomRequest) error
+    // Parses JWT, performs room operation in DB
+    // Returns nil if operation successful but result is false
+
+// Message sending
+func sendService(req SendReq) (error, bool)
+    // Validates message text is not empty
+    // Parses JWT, sends to DB
+    // Returns (nil, true) on success, (error, false) on failure
+
+// Data Structures
+type SignRoomRequest struct {
+    JWT      string `json:"jwt" binding:"required"`
+    RoomName string `json:"room_name" binding:"required"`
+    Token    string `json:"token"`
+    Move     Move   `json:"move" binding:"required"`
+}
+
+type SendReq struct {
+    JWT      string `json:"jwt" binding:"required"`
+    RoomName string `json:"room_name" binding:"required"`
+    Text     string `json:"text" binding:"required"`
+}
+
+type SyncRequest struct {
+    JWT      string `json:"jwt" binding:"required"`
+    LastTime string `json:"last_time" binding:"required"` // RFC3339 format
+}
 ```
 
----
+### File Operations (`backend/internal/fileload/`)
 
-## Backend (Go)
+```go
+func HandleUpload(w http.ResponseWriter, r *http.Request)
+    // Handles file upload via GET /upload?path={filename}
 
-### Description
-Go backend for realtime chat with JWT authentication, PostgreSQL database, and WebSocket support.
+func HandleDownload(w http.ResponseWriter, r *http.Request)
+    // Handles file download via GET /download?path={filename}
 
-### Features
-- **auth-service**: Registration, login, JWT validation
-- **chat-service**: Rooms, participants, messages, WebSocket connectivity
-- **TUI client**: Simple terminal-based client
-- **Docker support**: Dockerfile and docker-compose.yml for easy deployment
+func HandleRoomFiles(c *gin.Context)
+    // Handles room file operations via POST /room_files
+```
 
-### Technology Stack
-- Go 1.25
-- Gin Web Framework
-- Gorilla WebSocket
-- PostgreSQL with pgx/pgxpool
-- JWT for authentication
-- Redis for additional features
+### Database Initialization (`pkg/database/`)
 
-### Quick Start
+```go
+func InitAllTables()
+    // Creates all database tables on first run
+```
 
-#### Via Docker Compose
+## Installation Instructions
+
+### Prerequisites
+
+1. **Go 1.25+** - https://go.dev/dl/
+2. **Node.js 22+** - https://nodejs.org/
+3. **PostgreSQL 15+** - https://www.postgresql.org/download/
+4. **Git** - https://git-scm.com/downloads
+
+### Backend Setup
+
 ```bash
-docker compose -f backend/docker/docker-compose.yml up --build
-```
+# 1. Clone repository
+git clone <repository-url>
+cd rift-go
 
-API will be available at `http://localhost:8080`.
-
-#### Locally
-Requires PostgreSQL and environment variables:
-- `DATABASE_URL` - Database connection string
-- `JWT_SECRET` - Secret key for JWT tokens
-- `PORT` - Server port (default: `8080`)
-- `LIMIT` - WebSocket connection limit
-
-```bash
-go run .
-```
-
-### Main Endpoints
-- `POST /auth/reg` - Register new user
-- `POST /auth/auth` - User login
-- `POST /chats/room_create` - Create chat room
-- `POST /chats/room_sign` - Join room
-- `POST /chats/manage` - Room management
-- `POST /chats/send` - Send message
-- `GET /connect` - WebSocket connection
-
-### TUI Client
-```bash
-go run ./cmd/tui
-```
-Default uses `http://localhost:8080`. For different address set `RIFT_BASE_URL` environment variable.
-
-### Docker
-- `backend/Dockerfile` - Go application container
-- `backend/docker-compose.yml` - Complete service setup with database and redis
-
----
-
-## Frontend (React)
-
-### Description
-Modern React web client for the Rift Go chat application.
-
-### Technology Stack
-- React 19
-- Vite 6 (dev server)
-- TypeScript
-- Zod for schema validation
-- Lucide React for icons
-- Vitest for testing
-
-### Quick Start
-
-```bash
-# Install dependencies
-npm install
-
-# Development server (hosts on all interfaces)
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-```
-
-### Available Scripts
-- `dev` - Start Vite dev server
-- `build` - Type-check and build
-- `preview` - Preview production build
-- `test` - Run Vitest tests
-
----
-
-## Environment Configuration
-
-Copy `.env` and configure the following variables:
-
-### Backend (.env)
-```
-DATABASE_URL=postgres://user:password@localhost:5432/riftgo
-JWT_SECRET=your-super-secret-key
-PORT=8080
-LIMIT=100  # Optional WebSocket connection limit
-```
-
-### Frontend (.env - create if needed)
-```
-VITE_API_URL=http://localhost:8080
-```
-
----
-
-## Development
-
-### Backend Development
-```bash
+# 2. Navigate to backend
 cd backend
+
+# 3. Install Go dependencies
 go mod tidy
+
+# 4. Configure environment variables
+cp .env.example .env
+# Edit .env with:
+# DATABASE_URL=postgres://user:password@localhost:5432/riftgo
+# JWT_SECRET=your-secret-key
+# PORT=8080
+# LIMIT=100  # WebSocket connection limit
+
+# 5. Initialize database (creates tables)
+go run .
+
+# 6. Start server
 go run .
 ```
 
-### Frontend Development
+### Frontend Setup
+
 ```bash
+# 1. Navigate to frontend
 cd frontend
+
+# 2. Install npm dependencies
 npm install
+
+# 3. Configure environment
+echo "VITE_API_URL=http://localhost:8080" > .env
+
+# 3. Start development server
 npm run dev
+
+# Application available at http://localhost:3000
 ```
 
-### Docker Development
+### Docker Deployment
+
 ```bash
-docker compose -f backend/docker/docker-compose.yml up --build -d
-```
+# From project root
+docker compose -f backend/docker/docker-compose.yml up --build
 
----
-
-## Deployment
-
-### Using Docker Compose
-```bash
-docker compose -f backend/docker/docker-compose.yml up -d
+# Services will be:
+# - Backend API: http://localhost:8080
+# - Frontend: http://localhost:3000 (via Vite proxy)
 ```
 
 ### Manual Deployment
-1. Build the Go binary: `go build -o rift ./main.go`
-2. Start the frontend: `npm run build` and serve `dist/`
-3. Configure reverse proxy or run directly
-
----
-
-## Directory Summary
-
-| Directory | Purpose |
-|-----------|---------|
-| `backend/` | Go source code, Docker files, API logic |
-| `frontend/` | React client, Vite config, TypeScript |
-| `.env` | Environment variables for both services |
-| `start.sh` | Script to start both backend and frontend |
-| `up.sh` | Script to bring up Docker services |
-| `meta/` | Metadata configuration files |
-```
-
----
-
-## Полезные команды
 
 ```bash
-# Просмотр текущего состояния
-git status
+# 1. Build backend binary
+cd backend
+go build -o rift ./main.go
 
-# Добавление изменений
-git add .
+# 2. Build frontend
+cd frontend
+npm run build
 
-# Создание коммита
-git commit -m "Описание изменений"
+# 3. Run backend
+./rift
 
-# Запуск через скрипты
-./start.sh
-./up.sh
+# 4. Serve frontend (from dist/ directory)
+npx serve -s dist -l 3000
 ```
